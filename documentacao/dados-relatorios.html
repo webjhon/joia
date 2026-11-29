@@ -17,7 +17,7 @@
   <nav class="navbar navbar-expand-lg container-xxl" aria-label="Cabeçalho da documentação">
     <a class="navbar-brand" href="index.html"><span class="brand-gem">◆</span><b>JOIA</b><small>DOCS</small></a>
     <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#menu" aria-controls="menu" aria-label="Abrir menu"><span class="navbar-toggler-icon"></span></button>
-    <div class="ms-auto d-none d-lg-flex gap-2"><span class="version-pill">v1.23</span><a class="btn btn-sm btn-outline-success" href="../index.html">Abrir JOIA</a></div>
+    <div class="ms-auto d-none d-lg-flex gap-2"><span class="version-pill">v1.24</span><a class="btn btn-sm btn-outline-success" href="../index.html">Abrir JOIA</a></div>
   </nav>
 </header>
 <div class="container-xxl">
@@ -72,8 +72,17 @@
 <li>Ao migrar um cadastro legado, preserve os nomes <code>aluno_*.json</code> e a identidade associada. Um cadastro legado já associado à sessão pode receber um código. A recuperação de registros sem associação exige confirmar a identidade do aluno.</li>
 <li>Encerrar o acesso no navegador preserva o histórico salvo. Gerencie a retenção e o descarte de cópias e relatórios pelo procedimento da instituição responsável.</li></ul>
 </section>
+<section id="deploy">
+<h2>Memória em deploys por clone</h2>
+<p>Na Hostinger, confirme o caminho efetivo que o PHP usa. Quando <code>DOCUMENT_ROOT</code> é <code>public_html</code>, o padrão coloca <code>joia-memoria</code> ao lado de <code>public_html</code>. Um <code>JOIA_MEMORY_DIR</code> configurado fornece o caminho no lugar do padrão.</p>
+<ol>
+<li>Antes do deploy, confirme que a memória ativa fica fora da raiz pública e da pasta substituída pelo clone. Faça backup privado da memória ativa e de qualquer arquivo legado em <code>public_html/joia/memoria</code>.</li>
+<li>Confira os nomes <code>aluno_*.json</code> nas duas origens. Copie os cadastros que existem apenas na pasta legada para a memória privada, preservando os arquivos originais e os nomes. Quando o mesmo identificador existir nos dois locais com conteúdo diferente, preserve as duas cópias e confira o histórico e o caderno antes de decidir como conciliá-las.</li>
+<li>Depois da publicação, retome com o código de um cadastro sintético conhecido. Confira o caderno, o histórico disponível para o modelo e uma gravação nova no mesmo diretório privado.</li>
+</ol>
+</section>
 
-    <footer><b>JOIA Docs</b><span>Manual da versão 1.23</span><a href="seguranca-operacao.html">Segurança e operação →</a></footer>
+    <footer><b>JOIA Docs</b><span>Manual da versão 1.24</span><a href="seguranca-operacao.html">Segurança e operação →</a></footer>
     </main>
   </div>
 </div>

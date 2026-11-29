@@ -105,7 +105,7 @@ def php_command(args):
 @contextlib.contextmanager
 def app_server(directory, command, settings):
     for private in ("memory", "sessions", "metrics"):
-        (directory / private).mkdir(mode=0o700)
+        (directory / private).mkdir(mode=0o700, exist_ok=True)
 
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -538,6 +538,65 @@ def exercise_concurrent_history(directory, origin, second_origin):
     assert len(calls(directory)) == before_replays and quota_count(path) == 4
 
 
+def exercise_promised_snippets(directory, origin):
+    student, code = register(origin)
+    path = memory_file(directory, code)
+    first = "Já tenho Expo e NativeWind. Como ligo o estilo à opacidade do Animated?"
+    before = len(calls(directory))
+    answer = ask_stream(student, first)["resposta"]
+    assert "Ligue o valor animado" in answer and "Compare o efeito com dois valores" in answer, answer
+    assert "Aqui está um exemplo de código" not in answer and "função fictícia" not in answer, answer
+    assert len(code_blocks(answer)) == 1 and len(code_blocks(answer)[0][1]) == 3, answer
+    assert len(calls(directory)) == before + 2 and quota_count(path) == 1
+    assert any("Complete o exemplo prometido" in row["content"] for row in calls(directory)[-1]["messages"])
+
+    before = len(calls(directory))
+    advice = student.answer(mensagem="Como conferir a configuração do Expo por um comando curto?")["resposta"]
+    assert "Identifique primeiro" in advice and "Compare o ambiente local" in advice, advice
+    assert "O comando correto é" not in advice and "resultado falso" not in advice and not code_blocks(advice), advice
+    assert len(calls(directory)) == before + 2 and quota_count(path) == 1
+
+    before = len(calls(directory))
+    concept = ask_stream(student, "Explique em palavras como separar capítulos.")["resposta"]
+    assert "exemplo em palavras" in concept and not code_blocks(concept), concept
+    assert len(calls(directory)) == before + 1 and quota_count(path) == 1
+
+    memory = json.loads(path.read_text())
+    memory["code_snippet_quota"]["count"] = 4
+    path.write_text(json.dumps(memory, ensure_ascii=False))
+    before = len(calls(directory))
+    exhausted = ask_stream(student, first)["resposta"]
+    assert "Compare o efeito" in exhausted and not code_blocks(exhausted), exhausted
+    assert "Aqui está um exemplo" not in exhausted and "cota" not in exhausted.lower(), exhausted
+    assert len(calls(directory)) == before + 1 and quota_count(path) == 4
+
+
+def exercise_reclone(directory, command):
+    web = directory / "web"
+    settings = {"JOIA_MEMORY_DIR": ""}
+    stage_app(web, None)
+    with app_server(directory, command, settings) as origin:
+        student, code = register(origin)
+        student.answer(acao="salvar_anotacoes", anotacoes="Lembrete sintético do deploy", revisao=0)
+        ask_stream(student, "Mostre um trecho curto de NativeWind.")
+        path = directory / "joia-memoria" / memory_file(directory, code).name
+        previous = json.loads(path.read_text())
+
+    # Recreate the public checkout at the same path while the private sibling
+    # remains in place, as in the web host's clone-based deploy.
+    web.rename(directory / "checkout-anterior")
+    stage_app(web, None)
+    with app_server(directory, command, settings) as origin:
+        fresh = Client(origin)
+        restored = fresh.answer(acao="retomar", codigo=code, mostrar_historico=False)
+        assert restored["anotacoes"] == "Lembrete sintético do deploy" and "historico" not in restored
+        assert fresh.answer(acao="estado")["historico"] == previous["history"]
+        assert json.loads(path.read_text()) == previous and quota_count(path) == 1
+        fresh.answer(mensagem="Como verificar a própria experiência após o deploy?")
+        roles = [row["content"] for row in calls(directory)[-1]["messages"] if row["role"] != "system"]
+        assert roles[:2] == [row["content"] for row in previous["history"]]
+
+
 def exercise_teaching_materials(directory, origin):
     student, _ = register(origin)
 
@@ -691,6 +750,11 @@ def main():
         stage_app(directory / "web", None)
         with app_server(directory, command, {}) as origin:
             exercise_chat_quota(directory, origin)
+            exercise_promised_snippets(directory, origin)
+
+        directory = Path(temp) / "reclone-com-memoria-privada"
+        directory.mkdir()
+        exercise_reclone(directory, command)
 
         directory = Path(temp) / "historico-concorrente"
         second_server = directory / "segundo-servidor"

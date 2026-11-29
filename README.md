@@ -55,7 +55,7 @@ cada etapa. As versões públicas seguem uma numeração simples e progressiva,
 facilitando a identificação de mudanças relevantes na experiência, nas
 orientações pedagógicas e nos recursos de acompanhamento.
 
-> **Versão atual 1.23**
+> **Versão atual 1.24**
 
 Cada nova versão representa um ciclo de aperfeiçoamento. Mais do que adicionar
 funcionalidades, o objetivo é refinar a qualidade das interações, a segurança
@@ -130,8 +130,12 @@ computadores compartilhados, encerre o acesso ao terminar.
 
 A memória dos alunos fica em `joia-memoria`, ao lado da raiz pública do servidor.
 Para usar outro diretório privado e gravável pelo PHP, configure
-`JOIA_MEMORY_DIR`. A hospedagem deve usar HTTPS. Na atualização, mova os arquivos
-legados `memoria/aluno_*.json` para o diretório privado, preservando os nomes.
+`JOIA_MEMORY_DIR` com um caminho absoluto fora da raiz pública e do checkout.
+A hospedagem deve usar HTTPS. Antes de um deploy que recrie o checkout, faça
+um backup privado da memória e confira se existem cadastros somente na pasta
+legada `memoria/`. O manual descreve a conferência antes e depois da publicação.
+[Memória em deploys por clone](documentacao/dados-relatorios.html#deploy)
+
 O Apache 2.4 também recebe uma regra que bloqueia o acesso HTTP à pasta legada.
 Em outros servidores, remova os arquivos legados da raiz pública ao migrar;
 o servidor embutido do PHP ignora regras `.htaccess`.

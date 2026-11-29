@@ -11,6 +11,7 @@ final class JoiaCodeReply
     private string $prose = '';
     private int $proseBreaks = 0;
     private array $snippets = [];
+    private bool $announcedSnippet = false;
     private ?string $fence = null;
     private string $language = '';
     private bool $quoted = false;
@@ -51,6 +52,20 @@ final class JoiaCodeReply
     public function hasVisibleContent(int $slots): bool
     {
         return $this->prose !== '' || ($slots > 0 && $this->snippets !== []);
+    }
+
+    public function needsSnippet(int $slots): bool
+    {
+        return $slots > 0 && $this->announcedSnippet && $this->snippets === [];
+    }
+
+    public function acceptReplacementSnippet(self $replacement): void
+    {
+        // The original advice may already be visible. Only the independently
+        // validated example can be appended to that response.
+        if ($this->snippets === [] && $replacement->snippets !== []) {
+            $this->snippets[] = $replacement->snippets[0];
+        }
     }
 
     public function compose(int $slots): array
@@ -164,7 +179,12 @@ final class JoiaCodeReply
                     $hasCode = true;
                 }
             }
-            if ($hasCode || self::isCodeAnnouncement($sentence)) continue;
+            $text = preg_replace('/^[\s>\x60*#_+-]*(?:\d{1,9}[.)]\h+)?[*\x60]*|[*\x60]/u', '', $sentence) ?? $sentence;
+            if (self::announcesSnippet($text)) {
+                $this->announcedSnippet = true;
+                continue;
+            }
+            if ($hasCode || self::isCodeNotice($text) || ($this->announcedSnippet && self::refersToSnippet($text))) continue;
             $safe[] = $sentence;
         }
         return count($safe) === count($sentences) ? $line : implode(' ', $safe);
@@ -191,14 +211,28 @@ final class JoiaCodeReply
             . '\.{1,2}(?:\/|$)|[\w.-]+\.[\w]+|["\x27\/]))/i', $text) === 1;
     }
 
-    private static function isCodeAnnouncement(string $line): bool
+    private static function announcesSnippet(string $text): bool
     {
-        $text = preg_replace('/^[\s>\x60*#_-]+|[*\x60]/u', '', $line) ?? $line;
-        return preg_match('/^(?:(?:claro|certo|perfeito)[!,]\h*)?(?:(?:segue|aqui (?:est[áa]|vai)|abaixo (?:est[áa]|vai)|(?:vou|posso) (?:mostrar|dar|fornecer|escrever))'
-            . '\h+(?:um[ao]?\h+|o\h+|a\h+)?(?:(?:breve|pequeno|curto)\h+)?(?:trecho|comando|c[óo]digo|implementa[çc][ãa]o)\b'
-            . '|(?:o\h+)?(?:c[óo]digo|comando)\h+(?:(?:correto\h+)?[ée]|a\h+seguir)\b'
-            . '|(?:c[óo]digo|comando|trecho)(?:\h+(?:abaixo|a\h+seguir))?\h*[:：.]?\h*$'
-            . '|veja\h+como\h+(?:isso\h+)?(?:pode\h+ser\h+feito|fica)\h*[:：.]?\h*$'
+        $snippet = '(?:trecho|comando|c[óo]digo|implementa[çc][ãa]o|exemplo(?:\h+\p{L}+){0,2}\h+(?:de\h+c[óo]digo|'
+            . 'em\h+(?!(?:palavras|prosa|texto|linguagem\h+natural|que|um|uma|passos)\b)[\w+#.-]+))';
+        return preg_match('/^(?:(?:claro|certo|perfeito)[!,]\h*)?(?:(?:segue|aqui (?:est[áa]|vai|tem)|abaixo (?:est[áa]|vai)|'
+            . '(?:veja|confira)(?:\h+a\h+seguir)?|(?:vou|posso) (?:mostrar|dar|fornecer|escrever))'
+            . '\h+(?:um[ao]?\h+|o\h+|a\h+)?(?:(?:breve|pequeno|curto)\h+)?' . $snippet
+            . '(?=\W|\z)(?!\h+que\h+voc[êe]\h+(?:enviou|escreveu|mostrou))'
+            . '|(?:o\h+)?(?:c[óo]digo|comando)\h+(?:correto\h+[ée]\b|[ée]\h*(?:[:：]|o\h+seguinte\b)'
+            . '|a\h+seguir\b|para\h+.{1,60}\h+[ée]\h*:)'
+            . '|' . $snippet . '(?:\h+(?:abaixo|a\h+seguir))?\h*[:：]\h*$)/iu', $text) === 1;
+    }
+
+    private static function refersToSnippet(string $text): bool
+    {
+        return preg_match('/^(?:(?:nesse|neste|no)\h+(?:exemplo|trecho|bloco|comando|c[óo]digo)'
+            . '|(?:o\h+que\h+)?(?:este|esse|o)\h+(?:trecho|comando|c[óo]digo)\h+(?:faz|mostra))\b/iu', $text) === 1;
+    }
+
+    private static function isCodeNotice(string $text): bool
+    {
+        return preg_match('/^(?:veja\h+como\h+(?:isso\h+)?(?:pode\h+ser\h+feito|fica)\h*[:：.]?\h*$'
             . '|(?:n[ãa]o\h+(?:posso|vou|consigo|poderei)\b.{0,58}|voc[êe]\h+(?:atingiu|esgotou)\b.{0,18})'
             . '(?:c[óo]digo|trechos?|limite|cota)'
             . '|(?:(?:a|o|sua|seu)\h+)?(?:cota|limite)(?:\h+di[áa]ri[ao]|\h+de\h+(?:c[óo]digos?|trechos?|exemplos?))\b)/iu', $text) === 1;

@@ -12,6 +12,7 @@
     "O chat entrega o texto recebido do modelo com blocos de código de qualquer linguagem, incluindo soluções completas. A aplicação retira cotas, limites de quantidade, assunto e linhas de código e o teto local de tokens para o chat.",
     "A geração usa mensagens recentes do aluno autenticado. A memória vetorial individual pode acrescentar trocas mais antigas pertinentes, e os catálogos complementam o contexto com dados locais.",
     "O PHP encaminha os trechos recebidos e grava a resposta no histórico. O navegador formata o Markdown e sinaliza interrupções quando o provedor retorna texto parcial.",
-    "Esta decisão substitui as restrições em pistas-diarias-e-primeiro-passo.json, exemplos-combinados.json, formato-nativewind.json e as etapas de reformulação e validação de resposta dos registros relacionados. O código visível, o isolamento da memória, a renderização segura e a verificação pela causa comum permanecem objetivos do projeto."
+    "Esta decisão substitui as restrições em pistas-diarias-e-primeiro-passo.json, exemplos-combinados.json, formato-nativewind.json e as etapas de reformulação e validação de resposta dos registros relacionados. O código visível, o isolamento da memória, a renderização segura e a verificação pela causa comum permanecem objetivos do projeto.",
+    "A versão 1.23 substitui a ausência de cota e de limite de linhas pela regra em 2026-11-28-quatro-trechos-diarios.json."
   ]
 }

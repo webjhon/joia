@@ -3,12 +3,13 @@
 import argparse
 import contextlib
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from http.cookiejar import CookieJar
 import io
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import socket
@@ -57,11 +58,17 @@ class Client:
             assert response.status == 200, (response.status, response.read())
             return json.load(response)
 
-    def events(self, **fields):
+    def events(self, *, on_event=None, **fields):
         start = time.monotonic()
         with self.send(stream=True, **fields) as response:
             assert response.headers.get_content_type() == "application/x-ndjson", response.read()
-            return [(time.monotonic() - start, json.loads(line)) for line in response]
+            events = []
+            for line in response:
+                event = json.loads(line)
+                if on_event:
+                    on_event(event)
+                events.append((time.monotonic() - start, event))
+            return events
 
 
 def stage_app(destination, revision):
@@ -226,7 +233,8 @@ def exercise(directory, origin, optimized, flags_disabled=False):
     native = "No NativeWind quero alinhar a View em coluna. Qual classe devo usar?"
     events = student.events(mensagem=native)
     paragraphs = [(when, event) for when, event in events if event["type"] != "phase"]
-    assert [event["type"] for _, event in paragraphs] == ["start", "delta", "delta", "done"]
+    assert paragraphs[0][1]["type"] == "start" and paragraphs[-1][1]["type"] == "done", events
+    assert all(event["type"] == "delta" for _, event in paragraphs[1:-1]), events
     assert paragraphs[-1][0] > paragraphs[1][0], events
     assert 'className="flex-col items-center"' in paragraphs[-1][1]["resposta"]
     assert "className=" not in paragraphs[1][1]["text"]
@@ -334,15 +342,26 @@ def exercise_budget(directory, origin):
     )
 
 
-def exercise_direct_chat(directory, origin):
+def code_blocks(answer):
+    return [
+        (language, body.splitlines())
+        for _, language, body in re.findall(
+            r"(?ms)^([\x60~]{3,})[ \t]*(\w+)?[ \t]*\n(.*?)^\1[ \t]*(?=\n|\Z)", answer
+        )
+    ]
+
+
+def quota_count(path):
+    return json.loads(path.read_text()).get("code_snippet_quota", {}).get("count", 0)
+
+
+def exercise_chat_quota(directory, origin):
     student, code = register(origin)
     student.answer(acao="salvar_anotacoes", anotacoes="Lembrete sintético", revisao=0)
     path = memory_file(directory, code)
+    today = datetime.now(ZoneInfo("America/Sao_Paulo")).date()
     older = json.loads(path.read_text())
-    older["snippet_quota"] = {
-        "day": datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat(),
-        "count": 3,
-    }
+    older["snippet_quota"] = {"day": today.isoformat(), "count": 3}
     earlier = [
         {"role": "user", "content": "Meu exemplo de estudo histórico usa um totalizador de maçãs."},
         {"role": "assistant", "content": "Usaremos três maçãs para começar a testar o totalizador."},
@@ -355,62 +374,96 @@ def exercise_direct_chat(directory, origin):
     assert "historico" not in active and active["anotacoes"] == "Lembrete sintético"
     assert "historico" not in resumed.answer(acao="estado", mostrar_historico=False)
 
-    topics = (
-        ("Entregue um componente completo em React Native com NativeWind.", "jsx"),
-        ("Mostre uma animação Animated completa, com imports.", "tsx"),
-        ("Mostre o programa completo em Python, com duas caixas de código.", "python"),
-        ("Escreva a solução completa em SQL.", "sql"),
+    # A response with four physical lines (including one interior blank line)
+    # leaves the useful reasoning visible and consumes no snippet.
+    before = len(calls(directory))
+    too_long = ask_stream(resumed, "Mostre um exemplo com mais de três linhas em Python.")
+    assert len(calls(directory)) == before + 1
+    assert "Compare uma lista vazia" in too_long["resposta"], too_long
+    assert "Segue o código" not in too_long["resposta"]
+    assert not code_blocks(too_long["resposta"]) and "resultado_oculto" not in too_long["resposta"]
+    assert quota_count(path) == 0
+
+    candidates = (
+        ("Mostre um trecho curto de NativeWind.", ["jsx"]),
+        ("Mostre um exemplo curto em Python e um em SQL.", ["python", "sql"]),
+        ("Me mostre só o comando para conferir a versão do Node.js.", ["bash"]),
     )
-    for index, (question, language) in enumerate(topics):
+    delivered = 0
+    for index, (question, languages) in enumerate(candidates):
         request_id = str(uuid.uuid4())
         before = len(calls(directory))
+        delivered += len(languages)
         if index % 2 == 0:
-            reply = ask_stream(resumed, question, request_id=request_id)
+            def on_event(event):
+                if event["type"] == "delta" and code_blocks(event["text"]):
+                    assert quota_count(path) == delivered, event
+                    assert event["text"] in json.loads(path.read_text())["history"][-1]["content"], event
+
+            events = resumed.events(on_event=on_event, mensagem=question, request_id=request_id)
+            reply = events[-1][1]
+            assert reply["type"] == "done", events
+            assert "".join(event["text"] for _, event in events if event["type"] == "delta") == reply["resposta"]
         else:
             reply = resumed.answer(mensagem=question, request_id=request_id)
-        trace = calls(directory)[before:]
-        assert len(trace) == 1 and trace[0]["kind"] == "chat", trace
-        call = trace[0]
-        assert call["limit"] is None and call["completion_limit"] is None, call
-        assert reply["resposta"] == call["simulated_text"], reply
-        assert reply["resposta"].count("```") == 4, reply
-        assert f"```{language}" in reply["resposta"], reply
-        assert len(reply["resposta"].split("```")[1].splitlines()[1:]) > 4, reply
-        roles = [(item["role"], item["content"]) for item in call["messages"]]
+        only_call, = calls(directory)[before:]
+        assert only_call["kind"] == "chat" and only_call["limit"] is None, only_call
+        assert only_call["completion_limit"] is None
+        assert [language for language, _ in code_blocks(reply["resposta"])] == languages, reply
+        assert all(1 <= len(lines) <= 3 for _, lines in code_blocks(reply["resposta"])), reply
+        if languages == ["bash"]:
+            assert code_blocks(reply["resposta"]) == [("bash", ["node --version"])], reply
+        roles = [(item["role"], item["content"]) for item in only_call["messages"]]
         assert roles[-1] == ("user", question)
         assert [(row["role"], row["content"]) for row in earlier] == [
             role for role in roles if role[0] != "system"
         ][:2]
-        if index:
-            assert ("assistant", previous_reply) in roles
-        previous_reply = reply["resposta"]
         system = "\n".join(content for role, content in roles if role == "system").lower()
-        assert "histórico" in system
-        assert all(term not in system for term in (
-            "restrições complementares", "cota", "quatro linhas", "sem incluir código",
-            "sem caixa ou implementação", "não apresente urls", "só dê pistas",
-        )), system
+        assert "histórico" in system and "restrições complementares" not in system
         saved = json.loads(path.read_text())
-        assert saved["history"][-1]["content"] == previous_reply and len(saved["history"]) == 4 + 2 * index
+        assert saved["history"][-1]["content"] == reply["resposta"]
+        assert saved["snippet_quota"] == older["snippet_quota"]
+        assert saved["code_snippet_quota"] == {"day": today.isoformat(), "count": delivered}
         replay = resumed.answer(mensagem=question, request_id=request_id)
-        assert replay["resposta"] == previous_reply and len(calls(directory)) == before + 1
+        assert replay["resposta"] == reply["resposta"] and len(calls(directory)) == before + 1
+        assert quota_count(path) == delivered
 
-    # A request beyond the old input cap reaches the model intact.
+    # Resume from another browser after exhaustion. Intentional misbehavior
+    # upstream includes a quota notice, runnable inline text and fenced code.
+    same_student = Client(origin)
+    same_student.answer(acao="retomar", codigo=code, mostrar_historico=False)
+    before = len(calls(directory))
+    blocked = ask_stream(same_student, "Como conferir a versão usada no meu projeto agora?")
+    assert "Compare a versão registrada" in blocked["resposta"] and "alternador" in blocked["resposta"], blocked
+    assert not code_blocks(blocked["resposta"]) and "code_snippet_quota" not in blocked
+    assert all(fragment not in blocked["resposta"].lower() for fragment in (
+        "cota", "limite", "não posso", "npm --version", "node --version", "linha_oculta", "expo-doctor", "select 1",
+    )), blocked
+    assert len(calls(directory)) == before + 1 and quota_count(path) == 4
+
+    # The exceptional recovery is contextual and runs only if the model
+    # emitted no standalone prose and the code cannot be shown.
+    before = len(calls(directory))
+    recovered = ask_stream(same_student, "Mostre só um comando para descobrir a revisão instalada.")
+    assert not code_blocks(recovered["resposta"]), recovered
+    assert "Como você confirmaria" in recovered["resposta"]
+    assert len(calls(directory)) == before + 2 and quota_count(path) == 4
+
+    # A request beyond the old input cap still reaches the model intact.
     long_question = "Revise meu comentário de programação. " + "Texto sintético. " * 280 + "Fim."
     assert len(long_question) > 4000
     answer = resumed.answer(mensagem=long_question)
-    last = calls(directory)[-1]
-    assert last["messages"][-1] == {"role": "user", "content": long_question}
-    assert answer["resposta"] == last["simulated_text"]
+    assert calls(directory)[-1]["messages"][-1] == {"role": "user", "content": long_question}
+    assert answer["resposta"].strip() == calls(directory)[-1]["simulated_text"].strip()
 
-    # Send a complete response containing phrasing the former review omitted.
-    question = "Mostre a resposta de referência sem retoques."
-    untouched = resumed.answer(mensagem=question)
-    trace = calls(directory)[-1]
-    assert untouched["resposta"] == trace["simulated_text"]
-    assert untouched["resposta"].startswith("\n4.") and untouched["resposta"].endswith("ou\n")
-    assert "Aqui está um exemplo" in untouched["resposta"]
+    # Unrelated prose and technical names remain available after exhaustion.
+    untouched = ask_stream(resumed, "Mostre a resposta de referência sem retoques.")
+    assert "4. Observe o alinhamento que você quer verificar." in untouched["resposta"], untouched
+    assert "Compare o efeito de `items-center` nas duas opções." in untouched["resposta"]
+    assert not code_blocks(untouched["resposta"])
 
+    # Unfinished fences stay out of the response, without removing the part of
+    # the explanation that arrived successfully or an interruption flag.
     partials = (
         ("Simule uma resposta longa interrompida no meio.", True),
         ("Simule uma resposta longa interrompida no meio.", False),
@@ -425,36 +478,56 @@ def exercise_direct_chat(directory, origin):
         else:
             partial = resumed.answer(mensagem=question, request_id=request_id)
         only_call, = calls(directory)[before:]
-        assert only_call["kind"] == "chat" and partial["resposta"] == only_call["simulated_text"], partial
-        assert partial.get("interrompida") is True and partial["resposta"].endswith("return total"), partial
+        assert only_call["kind"] == "chat"
+        assert partial.get("interrompida") is True and "Comece testando entradas pequenas" in partial["resposta"], partial
+        assert "acumulador()" not in partial["resposta"] and "```" not in partial["resposta"]
         assert json.loads(path.read_text())["history"][-1]["content"] == partial["resposta"]
         replay = resumed.answer(mensagem=question, request_id=request_id)
         assert replay["resposta"] == partial["resposta"] and replay.get("interrompida") is True
-        assert len(calls(directory)) == before + 1
+        assert len(calls(directory)) == before + 1 and quota_count(path) == 4
 
-    other, _ = register(origin, "Outro Perfil Sintético")
-    other.answer(mensagem="Faça um exemplo com peras.")
+    other, other_code = register(origin, "Outro Perfil Sintético")
+    independent = ask_stream(other, "Me mostre só o comando para conferir a versão do Node.js.")
+    assert code_blocks(independent["resposta"]) == [("bash", ["node --version"])]
+    assert quota_count(memory_file(directory, other_code)) == 1 and quota_count(path) == 4
     other_messages = calls(directory)[-1]["messages"]
     assert not any("totalizador de maçãs" in item["content"] for item in other_messages), other_messages
     assert not any("Lembrete sintético" in item["content"] for item in other_messages), other_messages
     with Client(origin).send(acao="retomar", codigo="0" * 32 + "-" + "0" * 32) as denied:
         assert denied.status == 401
 
+    # A count from yesterday does not spend any of today's slots.
+    old_day = json.loads(path.read_text())
+    old_day["code_snippet_quota"]["day"] = (today - timedelta(days=1)).isoformat()
+    path.write_text(json.dumps(old_day, ensure_ascii=False))
+    next_day = ask_stream(resumed, "Mostre um trecho curto de NativeWind.")
+    assert code_blocks(next_day["resposta"])
+    assert json.loads(path.read_text())["code_snippet_quota"] == {"day": today.isoformat(), "count": 1}
+
 
 def exercise_concurrent_history(directory, origin, second_origin):
     student, code = register(origin)
+    path = memory_file(directory, code)
+    memory = json.loads(path.read_text())
+    memory["code_snippet_quota"] = {"day": datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat(), "count": 3}
+    path.write_text(json.dumps(memory, ensure_ascii=False))
+
     another_session = Client(second_origin)
     another_session.answer(acao="retomar", codigo=code, mostrar_historico=False)
     questions = tuple(f"Mostre o exemplo {variant} do teste concorrente de histórico." for variant in ("A", "B"))
     ids = [str(uuid.uuid4()), str(uuid.uuid4())]
     clients = (student, another_session)
+    before = len(calls(directory))
     with ThreadPoolExecutor(max_workers=2) as pool:
         submitted = [pool.submit(ask_stream, client, question, request_id=rid)
                      for client, question, rid in zip(clients, questions, ids)]
         results = [future.result()["resposta"] for future in submitted]
-    assert all("```" in answer for answer in results), results
+    assert len(calls(directory)) == before + 2
+    assert sum(len(code_blocks(answer)) for answer in results) == 1, results
+    assert all("Confira o resultado com uma entrada pequena" in answer for answer in results)
+    assert quota_count(path) == 4
 
-    updated = json.loads(memory_file(directory, code).read_text())
+    updated = json.loads(path.read_text())
     assert len(updated["history"]) == 4
     pairs = list(zip(updated["history"][::2], updated["history"][1::2]))
     assert all(user["role"] == "user" and model["role"] == "assistant" for user, model in pairs)
@@ -462,7 +535,7 @@ def exercise_concurrent_history(directory, origin, second_origin):
     before_replays = len(calls(directory))
     for client, question, rid, answer in zip(clients, questions, ids, results):
         assert client.answer(mensagem=question, request_id=rid)["resposta"] == answer
-    assert len(calls(directory)) == before_replays
+    assert len(calls(directory)) == before_replays and quota_count(path) == 4
 
 
 def exercise_teaching_materials(directory, origin):
@@ -613,11 +686,11 @@ def main():
         with app_server(directory, command, settings) as origin:
             exercise_budget(directory, origin)
 
-        directory = Path(temp) / "chat-direto"
+        directory = Path(temp) / "cota-de-codigo"
         directory.mkdir()
         stage_app(directory / "web", None)
         with app_server(directory, command, {}) as origin:
-            exercise_direct_chat(directory, origin)
+            exercise_chat_quota(directory, origin)
 
         directory = Path(temp) / "historico-concorrente"
         second_server = directory / "segundo-servidor"

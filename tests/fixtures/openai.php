@@ -88,49 +88,6 @@ function curl_exec(CurlHandle $handle): string|bool
     }
 
     $prefix = "Na coluna, o alinhamento horizontal acontece no eixo transversal.\n\n";
-    $example = match ($latest) {
-        'Entregue um componente completo em React Native com NativeWind.' => ['jsx', <<<'JSX'
-import { Text, View } from 'react-native';
-
-export function Cartao() {
-  return (
-    <View className="p-4 rounded-lg">
-      <Text>Olá, turma!</Text>
-    </View>
-  );
-}
-JSX],
-        'Mostre uma animação Animated completa, com imports.' => ['tsx', <<<'TSX'
-import { useRef } from 'react';
-import { Animated } from 'react-native';
-
-export function Painel() {
-  const deslocamento = useRef(new Animated.Value(0)).current;
-  return <Animated.View style={{ transform: [{ translateX: deslocamento }] }} />;
-}
-TSX],
-        'Mostre o programa completo em Python, com duas caixas de código.' => ['python', <<<'PYTHON'
-def contar_itens(itens):
-    total = 0
-    for item in itens:
-        if item:
-            total += 1
-    return total
-
-
-if __name__ == "__main__":
-    print(contar_itens(["maçã", "", "pera"]))
-PYTHON],
-        'Escreva a solução completa em SQL.' => ['sql', <<<'SQL'
-SELECT categoria,
-       COUNT(*) AS total
-FROM produtos
-WHERE preco > 0
-GROUP BY categoria
-ORDER BY total DESC;
-SQL],
-        default => null,
-    };
     $finishReason = match ($latest) {
         'Simule uma resposta longa interrompida no meio.' => 'length',
         'Simule uma resposta parcial sinalizada pelo provedor.' => 'content_filter',
@@ -142,19 +99,44 @@ SQL],
         'onboarding' => ['Informação registrada. Siga para a próxima etapa do cadastro.'],
         'pedagogical_retry' => ["Observe o elemento que agrupa os filhos.\n\n", 'Compare a posição antes e depois.'],
         default => match (true) {
-            $example !== null => [
-                "\nAqui está um exemplo completo.\n\n``",
-                "`{$example[0]}\n" . $example[1] . "\n```\n\n",
-                "Você pode comparar com esta saída.\n\n```text\nTotal: 2\n```\n",
+            $latest === 'Mostre um exemplo com mais de três linhas em Python.' => [
+                "Compare uma lista vazia com outra que tem um elemento.\n\n",
+                "Segue o código:\n\n```python\nresultado_oculto = 0\n\nfor item in itens:\n    resultado_oculto += 1\n```",
             ],
+            $latest === 'Mostre um trecho curto de NativeWind.' => [
+                "Use `items-center` para observar o efeito no eixo transversal.\n\n``",
+                "`jsx\n<View className=\"items-center\" />\n```",
+            ],
+            $latest === 'Mostre um exemplo curto em Python e um em SQL.' => [
+                "Compare quantos registros cada operação devolve.\n\n",
+                "```python\nfor item in itens:\n    total += 1\nprint(total)\n```\n\n",
+                "```sql\nSELECT COUNT(*)\nFROM itens;\n```",
+            ],
+            $latest === 'Me mostre só o comando para conferir a versão do Node.js.' => [
+                "```bash\nnode --version\n```",
+            ],
+            str_contains($latest, 'Como conferir a versão usada no meu projeto agora?') => [
+                "A cota diária acabou e não posso fornecer código.\n\n",
+                "Compare a versão registrada no projeto com a versão de execução. Qual delas muda com o alternador de versões?\n\n",
+                "No terminal, execute `npm --version`.\n\n",
+                "Rode npx expo-doctor para verificar.\n\n",
+                "SELECT 1;\n\n",
+                "    linha_oculta = 48\n\n",
+                "```bash\nnode --version\n```",
+            ],
+            $latest === 'Mostre só um comando para descobrir a revisão instalada.' => (
+                str_contains($system, 'Neste turno, responda apenas em prosa. Indique um passo concreto de raciocínio')
+                    ? ['Mesmo com o mesmo pacote, o projeto e o terminal podem usar revisões diferentes. Como você confirmaria qual deles controla a execução?']
+                    : ["```bash\nnode --version\n```"]
+            ),
             $aborted || $finishReason !== 'stop' => [
-                "Um teste curto pode começar assim.\n\n",
+                "Comece testando entradas pequenas, inclusive uma lista vazia.\n\n",
                 "```python\ndef acumulador():\n    return total",
             ],
-            str_contains($latest, 'teste concorrente de histórico') => ["Resposta para: {$latest}\n\n", "```text\nExemplo\n```"],
+            str_contains($latest, 'teste concorrente de histórico') => ["Confira o resultado com uma entrada pequena.\n\n", "```python\nprint(2 + 3)\n```"],
             $latest === 'Mostre a resposta de referência sem retoques.' => [
-                "\n4. Aqui está um exemplo\n\n",
-                "Compare os dados ou\n",
+                "\n4. Observe o alinhamento que você quer verificar.\n\n",
+                "Compare o efeito de `items-center` nas duas opções.\n",
             ],
             $latest === 'Como testar o algoritmo de um acumulador quando a lista está vazia?' => [
                 'Com uma lista vazia, o laço não roda e o acumulador conserva o estado inicial. Confira esse valor e compare com uma lista de um elemento.',

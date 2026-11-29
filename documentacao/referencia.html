@@ -17,7 +17,7 @@
   <nav class="navbar navbar-expand-lg container-xxl" aria-label="Cabeçalho da documentação">
     <a class="navbar-brand" href="index.html"><span class="brand-gem">◆</span><b>JOIA</b><small>DOCS</small></a>
     <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#menu" aria-controls="menu" aria-label="Abrir menu"><span class="navbar-toggler-icon"></span></button>
-    <div class="ms-auto d-none d-lg-flex gap-2"><span class="version-pill">v1.22</span><a class="btn btn-sm btn-outline-success" href="../index.html">Abrir JOIA</a></div>
+    <div class="ms-auto d-none d-lg-flex gap-2"><span class="version-pill">v1.23</span><a class="btn btn-sm btn-outline-success" href="../index.html">Abrir JOIA</a></div>
   </nav>
 </header>
 <div class="container-xxl">
@@ -59,7 +59,8 @@
 <section>
 <h2>Módulos do servidor</h2>
 <div class="table-responsive"><table class="table"><thead><tr><th scope="col">Arquivo</th><th scope="col">Responsabilidade</th></tr></thead><tbody>
-<tr><td><code>includes/streaming.php</code></td><td>Lê eventos do provedor e gerencia o envio NDJSON do texto recebido.</td></tr>
+<tr><td><code>includes/streaming.php</code></td><td>Lê eventos do provedor e gerencia o envio NDJSON da resposta.</td></tr>
+<tr><td><code>includes/code_reply.php</code></td><td>Separa a prosa progressiva das caixas de código e prepara os trechos curtos para confirmação da cota.</td></tr>
 <tr><td><code>includes/llm_context.php</code></td><td>Calcula orçamento conservador de entrada, evita pares redundantes no contexto e formata evidências de relatório.</td></tr>
 <tr><td><code>includes/memoria_vetorial.php</code></td><td>Decide quando vale consultar a memória do aluno, calcula ou reaproveita vetores e classifica resultados por similaridade.</td></tr>
 <tr><td><code>includes/referencias_tecnicas.php</code></td><td>Localiza expressões no código recente e seleciona referências técnicas para o contexto.</td></tr>
@@ -97,7 +98,7 @@
 </tbody></table></div>
 </section>
 
-    <footer><b>JOIA Docs</b><span>Manual da versão 1.22</span><a href="index.html">Visão geral →</a></footer>
+    <footer><b>JOIA Docs</b><span>Manual da versão 1.23</span><a href="index.html">Visão geral →</a></footer>
     </main>
   </div>
 </div>

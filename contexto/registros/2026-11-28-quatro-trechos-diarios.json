@@ -1,0 +1,16 @@
+{
+  "titulo": "Quatro trechos de código por aluno a cada dia",
+  "situacao": "aprovada",
+  "fonte": "Pedido explícito do professor na conversa da JOIA no Codex, 28/11/2026",
+  "termos": ["cota", "quatro trechos", "três linhas", "código", "comando", "São Paulo", "raciocínio", "histórico", "streaming"],
+  "pedidos": [
+    "Resumo: limitar a entrega a quatro trechos por aluno por dia, com até três linhas cada, para mostrar comandos ou exemplos breves.",
+    "Quando a cota acabar, continuar a conversa com provocações e linhas de raciocínio ligadas à dúvida do aluno. A contagem fica no servidor."
+  ],
+  "decisoes": [
+    "A cota vale em qualquer linguagem e usa a data civil de São Paulo. Ela pertence ao cadastro autenticado e é compartilhada pelas sessões do mesmo aluno.",
+    "Contar apenas trechos efetivamente entregues, com a mesma trava usada para salvar o histórico. Reenvios reconhecidos por request_id reaproveitam a resposta gravada. Contadores de outras versões ficam fora da nova cota.",
+    "A prosa mantém o fluxo progressivo, e os trechos aguardam a validação e a confirmação de consumo. Sem trechos disponíveis, orientar com perguntas de reflexão, hipóteses ou próximos passos.",
+    "Esta decisão substitui somente a ausência de cota e de limite de linhas em 2026-11-28-marco-zero-respostas.json. O histórico, as referências e a conversa em prosa seguem como base do atendimento."
+  ]
+}

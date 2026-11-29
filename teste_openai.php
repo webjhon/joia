@@ -400,14 +400,24 @@ function joiaGenerateStudentReply(string $message, array $memory, array $history
     $messages[] = ['role' => 'user', 'content' => $message];
     if ($streaming) sendJoiaStreamEvent('phase', ['phase' => 'answer']);
     [$reply, $interrupted] = joiaRequestCodeReply($messages, $streaming);
-    if (!$reply->hasVisibleContent($slots)) {
-        array_splice($messages, -1, 0, [['role' => 'system', 'content' =>
-            'Neste turno, responda apenas em prosa. Indique um passo concreto de raciocínio para a dúvida atual, '
-            . 'com um resultado a verificar. Comece pela orientação e mantenha a resposta independente de caixas de código.']]);
+    $missingSnippet = $reply->needsSnippet($slots);
+    if ($missingSnippet || !$reply->hasVisibleContent($slots)) {
+        $recovery = $missingSnippet
+            ? 'Complete o exemplo prometido para a dúvida atual. Responda somente com uma caixa de código Markdown, '
+              . 'com no máximo três linhas, contendo um fragmento pertinente ou um comando. Use o contexto do aluno.'
+            : 'Neste turno, responda apenas em prosa. Indique um passo concreto de raciocínio para a dúvida atual, '
+              . 'com um resultado a verificar. Comece pela orientação e mantenha a resposta independente de caixas de código.';
+        array_splice($messages, -1, 0, [['role' => 'system', 'content' => $recovery]]);
+        if ($missingSnippet) {
+            [$advice] = $reply->compose(0);
+            if ($advice !== '') $messages[] = ['role' => 'assistant', 'content' => $advice];
+        }
         try {
-            // The first attempt published no usable text. Keep this optional
-            // recovery private so a transport failure cannot leave a stray delta.
-            [$reply, $interrupted] = joiaRequestCodeReply($messages, false);
+            // A recovery publishes no deltas, so it cannot replace advice the
+            // student has already seen or release an unconfirmed snippet.
+            [$replacement, $replacementInterrupted] = joiaRequestCodeReply($messages, false);
+            if ($missingSnippet) $reply->acceptReplacementSnippet($replacement);
+            else [$reply, $interrupted] = [$replacement, $replacementInterrupted];
         } catch (RuntimeException | JsonException $error) {
             error_log('JOIA: ' . $error->getMessage());
         }

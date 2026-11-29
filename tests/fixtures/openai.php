@@ -101,7 +101,22 @@ function curl_exec(CurlHandle $handle): string|bool
         default => match (true) {
             $latest === 'Mostre um exemplo com mais de três linhas em Python.' => [
                 "Compare uma lista vazia com outra que tem um elemento.\n\n",
-                "Segue o código:\n\n```python\nresultado_oculto = 0\n\nfor item in itens:\n    resultado_oculto += 1\n```",
+                "```python\nresultado_oculto = 0\n\nfor item in itens:\n    resultado_oculto += 1\n```",
+            ],
+            $latest === 'Já tenho Expo e NativeWind. Como ligo o estilo à opacidade do Animated?' => (
+                str_contains($system, 'Complete o exemplo prometido')
+                    ? ["```jsx\n<Animated.View style={{ opacity: opacidade }}>\n  <View className=\"rounded-lg\" />\n</Animated.View>\n```"]
+                    : ["Ligue o valor animado à propriedade de estilo. Aqui está um exemplo de código:\n\n",
+                        "Nesse exemplo, o botão azul executa uma função fictícia. Compare o efeito com dois valores diferentes de opacidade."]
+            ),
+            $latest === 'Como conferir a configuração do Expo por um comando curto?' => (
+                str_contains($system, 'Complete o exemplo prometido')
+                    ? ["```bash\nexpo a\nexpo b\nexpo c\nexpo d\n```"]
+                    : ["Identifique primeiro a versão que abriu o aplicativo.\n\nO comando correto é:\n\n",
+                        "Neste comando, o resultado falso aparece na tela. Compare o ambiente local com o do seu colega."]
+            ),
+            $latest === 'Explique em palavras como separar capítulos.' => [
+                "Aqui está um exemplo em palavras. Coloque assuntos que se complementam no mesmo capítulo.",
             ],
             $latest === 'Mostre um trecho curto de NativeWind.' => [
                 "Use `items-center` para observar o efeito no eixo transversal.\n\n``",

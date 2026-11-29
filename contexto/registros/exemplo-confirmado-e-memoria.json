@@ -1,0 +1,15 @@
+{
+  "titulo": "Exemplos confirmados e memória em deploys por clone",
+  "situacao": "aprovada",
+  "fonte": "Relato do professor sobre um anúncio de código sem caixa e o deploy da JOIA na Hostinger",
+  "termos": ["exemplo de código", "comando", "cota", "resposta em prosa", "Hostinger", "clone", "JOIA_MEMORY_DIR", "memória privada", "backup"],
+  "pedidos": [
+    "Resumo: verificar por que a JOIA anunciou código sem entregar a caixa.",
+    "Resumo: conferir o risco de perder conversas quando a Hostinger recria a pasta pública da aplicação."
+  ],
+  "decisoes": [
+    "A confirmação de uma caixa vale para qualquer linguagem. Quando indícios de um trecho prometido aparecem sem caixa válida e ainda há cota, recuperar somente um trecho curto em uma tentativa. Se a caixa não for liberada, manter a orientação independente.",
+    "O código recuperado passa pela mesma validação e gravação sob trava da resposta original. O contador segue a regra em 2026-11-28-quatro-trechos-diarios.json.",
+    "Verificar memória e código de acesso ao recriar o checkout com dados sintéticos. Documentar o backup privado e a conferência dos arquivos legados antes do deploy."
+  ]
+}

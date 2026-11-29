@@ -43,6 +43,7 @@ require_once __DIR__ . '/includes/api_metrics.php';
 require_once __DIR__ . '/includes/llm_context.php';
 require_once __DIR__ . '/includes/memoria_vetorial.php';
 require_once __DIR__ . '/includes/streaming.php';
+require_once __DIR__ . '/includes/code_reply.php';
 require_once __DIR__ . '/includes/materiais_didaticos.php';
 require_once __DIR__ . '/includes/referencias_tecnicas.php';
 const ADMIN_TOKEN_HASH = 'f04e14dd48355876aef4b1e970cef7ae1fb74bf937c9845aca08675d03c9ca5b'; // sha256 de 91332211
@@ -122,10 +123,32 @@ function updateMemory(string $id, callable $update): array
     }
 }
 
-function saveStudentTurn(string $id, string $message, string $answer): array
+function joiaCodeDay(?int $timestamp = null): string
 {
-    return updateMemory($id, static function (array $item) use ($message, $answer): array {
-        $now = gmdate('c');
+    return (new DateTimeImmutable('now', new DateTimeZone('America/Sao_Paulo')))
+        ->setTimestamp($timestamp ?? time())->format('Y-m-d');
+}
+
+function joiaCodeSnippetsUsed(array $student, string $day): int
+{
+    $quota = $student['code_snippet_quota'] ?? [];
+    return ($quota['day'] ?? null) === $day ? max(0, (int) ($quota['count'] ?? 0)) : 0;
+}
+
+function saveStudentTurn(string $id, string $message, JoiaCodeReply $reply): array
+{
+    return updateMemory($id, static function (array $item) use ($message, $reply): array {
+        // Check the live counter under the same lock that saves the reply.
+        $timestamp = time();
+        $day = joiaCodeDay($timestamp);
+        $used = joiaCodeSnippetsUsed($item, $day);
+        [$answer, $count] = $reply->compose(max(0, JoiaCodeReply::DAILY_LIMIT - $used));
+        if ($count > 0) $item['code_snippet_quota'] = ['day' => $day, 'count' => $used + $count];
+        if (trim($answer) === '') {
+            $answer = $reply->published()
+                . 'Vamos testar a ideia em um caso pequeno. Qual entrada ou ação você começaria testando e que resultado esperaria ver?';
+        }
+        $now = gmdate('c', $timestamp);
         $item['history'][] = ['role' => 'user', 'content' => $message, 'timestamp' => $now];
         $item['history'][] = ['role' => 'assistant', 'content' => $answer, 'timestamp' => $now];
         return $item;
@@ -272,6 +295,19 @@ function callOpenAI(
     }
 }
 
+function joiaRequestCodeReply(array $messages, bool $streaming): array
+{
+    $onProse = $streaming ? static function (string $text): void {
+        sendJoiaStreamEvent('delta', ['text' => $text]);
+    } : null;
+    $reply = new JoiaCodeReply($onProse);
+    $finishReason = null;
+    $raw = callOpenAI($messages, onDelta: $streaming ? [$reply, 'append'] : null, finishReason: $finishReason);
+    if (!$streaming) $reply->append($raw);
+    $reply->finish();
+    return [$reply, $finishReason !== null && $finishReason !== 'stop'];
+}
+
 function joiaGenerateStudentReply(string $message, array $memory, array $history, bool $streaming): array
 {
     $codeContext = joiaTechnicalCodeContext($message, $history);
@@ -346,22 +382,37 @@ function joiaGenerateStudentReply(string $message, array $memory, array $history
             'Referências técnicas curadas para consulta: '
             . json_encode($technical, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)];
     }
+    $slots = max(0, JoiaCodeReply::DAILY_LIMIT - joiaCodeSnippetsUsed($memory, joiaCodeDay()));
+    $guidance = 'Trate a disponibilidade de código como configuração interna e responda diretamente, sem falar de cotas, restrições ou recusas.';
+    $example = $slots > 0
+        ? ' Se um exemplo de sintaxe ou um comando for útil, inclua apenas o fragmento necessário, com até três linhas por caixa. '
+          . 'Use no máximo ' . $slots . ' caixa(s) de código Markdown, no fim da resposta. Ponha comandos e código copiável dentro das caixas, inclusive os de uma linha. '
+          . 'Escreva uma explicação que faça sentido por si e dispense frases que anunciem código ou remetam à caixa.'
+        : ' Neste turno trabalhe em palavras. Parta do que o aluno já tentou ou entendeu. '
+          . 'Sugira linhas de raciocínio ligadas à dúvida e algo que o aluno possa prever, comparar ou testar. '
+          . 'Use nomes de variáveis, comandos ou APIs apenas como referência conceitual, sem fornecer instruções copiáveis.';
+    $messages[] = ['role' => 'system', 'content' => $guidance . $example];
     foreach ($recent as $item) {
         if (in_array($item['role'] ?? null, ['user', 'assistant'], true) && is_string($item['content'] ?? null)) {
             $messages[] = ['role' => $item['role'], 'content' => $item['content']];
         }
     }
     $messages[] = ['role' => 'user', 'content' => $message];
-    $onDelta = null;
-    if ($streaming) {
-        sendJoiaStreamEvent('phase', ['phase' => 'answer']);
-        $onDelta = static function (string $text): void {
-            sendJoiaStreamEvent('delta', ['text' => $text]);
-        };
+    if ($streaming) sendJoiaStreamEvent('phase', ['phase' => 'answer']);
+    [$reply, $interrupted] = joiaRequestCodeReply($messages, $streaming);
+    if (!$reply->hasVisibleContent($slots)) {
+        array_splice($messages, -1, 0, [['role' => 'system', 'content' =>
+            'Neste turno, responda apenas em prosa. Indique um passo concreto de raciocínio para a dúvida atual, '
+            . 'com um resultado a verificar. Comece pela orientação e mantenha a resposta independente de caixas de código.']]);
+        try {
+            // The first attempt published no usable text. Keep this optional
+            // recovery private so a transport failure cannot leave a stray delta.
+            [$reply, $interrupted] = joiaRequestCodeReply($messages, false);
+        } catch (RuntimeException | JsonException $error) {
+            error_log('JOIA: ' . $error->getMessage());
+        }
     }
-    $finishReason = null;
-    $answer = callOpenAI($messages, onDelta: $onDelta, finishReason: $finishReason);
-    return [$answer, $references, $finishReason !== null && $finishReason !== 'stop'];
+    return [$reply, $references, $interrupted];
 }
 
 function conversation(string $id): array
@@ -746,8 +797,10 @@ try {
     }
     $streaming = trim($_SERVER['HTTP_ACCEPT'] ?? '') === JOIA_STREAM_TYPE;
     if ($streaming) startJoiaStream();
-    [$answer, $references, $interrupted] = joiaGenerateStudentReply($message, $memory, $history, $streaming);
-    $saved = saveStudentTurn($state['student_id'], $message, $answer);
+    [$reply, $references, $interrupted] = joiaGenerateStudentReply($message, $memory, $history, $streaming);
+    $saved = saveStudentTurn($state['student_id'], $message, $reply);
+    $history = $saved['history'];
+    $answer = $history[array_key_last($history)]['content'];
     if ($requestId !== null) {
         $state['chat_requests'][$requestId]['index'] = count($saved['history']) - 1;
         if ($references) $state['chat_requests'][$requestId]['referencias'] = $references;
@@ -758,6 +811,8 @@ try {
     if ($references) $payload['referencias'] = $references;
     if ($interrupted) $payload['interrompida'] = true;
     if ($streaming) {
+        $remaining = substr($answer, strlen($reply->published()));
+        if ($remaining !== '') sendJoiaStreamEvent('delta', ['text' => $remaining]);
         sendJoiaStreamEvent('done', $payload);
     } else {
         respond($payload);

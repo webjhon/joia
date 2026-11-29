@@ -2,9 +2,9 @@
 
 Este relatório acompanha a [arquitetura de IA](inteligencia-artificial.html), o [backend](backend.html) e a [geração de relatórios](dados-relatorios.html). A comparação usa a revisão `0f575af` como linha de base. Os procedimentos de medição usam dados sintéticos e mantêm o histórico real fora dos testes.
 
-## Fluxo atual na versão 1.22
+## Fluxo atual na versão 1.23
 
-O chat envia a pergunta, o histórico recente do aluno autenticado e as referências pertinentes em uma chamada de geração. A busca vetorial opcional ainda pode fazer uma chamada separada de embeddings. A aplicação encaminha e salva o texto do modelo. O marco zero retirou a reformulação pedagógica e os tetos de entrada e saída aplicados localmente ao chat. A medição usa os dados de uso retornados pela API.
+O chat envia a pergunta, o histórico recente do aluno autenticado e as referências pertinentes em uma chamada de geração. A busca vetorial opcional pode fazer uma chamada separada de embeddings. O PHP verifica os trechos de código e confirma o consumo da cota junto com o histórico. O servidor pode solicitar uma orientação em prosa se a geração inicial deixar o turno sem conteúdo útil. A medição usa os dados de uso retornados pela API.
 
 ## 1. Linha de base auditada
 
@@ -108,7 +108,7 @@ As comparações locais separam tamanho de material enviado, quantidade de requi
 | --- | --- | --- |
 | Saudação curta e pergunta autônoma | Uma geração e possível recuperação | Geração com contexto recente preservado e recuperação dispensada só quando reconhecida com segurança. |
 | Continuação, referência histórica e dificuldade recorrente | RAG disponível conforme o histórico | A mesma memória relevante, mesma seleção por estudante e fallback para histórico recente se SQLite ou embeddings falharem. |
-| Dúvida complexa, leitura de código ou pedido de solução completa | Contexto e filtro pedagógico | Histórico do próprio aluno enviado ao modelo, uma chamada de geração e preservação do texto recebido, incluindo os blocos de código. |
+| Dúvida complexa, leitura de código ou pedido de solução completa | Contexto e filtro pedagógico | Histórico do próprio aluno enviado ao modelo. A resposta entrega prosa e os trechos que cabem nos limites de quatro por aluno ao dia e três linhas por trecho. |
 | Cadastro claro e ambíguo | Uma geração por mensagem | Confirmação local clara. Dúvida ou outra intenção segue para o LLM. |
 | Relatório acadêmico | Histórico integral serializado e uma geração | Textos e ordem preservados, metadados mais compactos, mesmo PDF e um único pedido de análise. |
 | Upload legado e documentos | Zero chamadas de IA | Upload mantém sua finalidade. A arquitetura continua sem enviar anexos ao LLM. |

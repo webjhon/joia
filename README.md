@@ -55,7 +55,7 @@ cada etapa. As versões públicas seguem uma numeração simples e progressiva,
 facilitando a identificação de mudanças relevantes na experiência, nas
 orientações pedagógicas e nos recursos de acompanhamento.
 
-> **Versão atual: 1.22 · Marco zero das respostas**
+> **Versão atual 1.23**
 
 Cada nova versão representa um ciclo de aperfeiçoamento. Mais do que adicionar
 funcionalidades, o objetivo é refinar a qualidade das interações, a segurança
@@ -145,12 +145,13 @@ do aluno após o acesso.
 ## Respostas progressivas
 
 No chat do aluno, a pergunta permanece visível durante o envio. O PHP confirma
-o recebimento antes de preparar o contexto e encaminha os trechos enviados
-pela OpenAI em eventos NDJSON. O navegador monta a resposta progressivamente e
-formata o Markdown. O histórico, as anotações e a leitura em voz alta usam o
-texto recebido. Se a geração terminar antes da conclusão, o chat mantém o
-texto disponível e sinaliza a interrupção.
-Clientes que pedem JSON recebem o texto em uma única resposta.
+o recebimento antes de preparar o contexto e entrega a prosa progressivamente
+em eventos NDJSON. Os trechos de código aguardam a validação e a confirmação
+da cota antes de aparecer no chat. A interface formata o Markdown, e a resposta
+confirmada fica disponível para o histórico, as anotações e a leitura em voz
+alta. Se a geração terminar antes da conclusão, o chat sinaliza a interrupção
+e mantém o texto já disponível. Clientes que pedem JSON recebem a resposta em
+uma única entrega.
 
 Para confirmar o streaming em uma hospedagem, verifique se o navegador recebe
 eventos progressivamente na requisição a `teste_openai.php`. Se todos os eventos
@@ -160,12 +161,16 @@ a gerar texto.
 
 ## Código nas respostas
 
-No marco zero, a JOIA usa um treinamento breve focado na continuidade pelo
-histórico. O chat encaminha a resposta do modelo, incluindo blocos completos,
-arquivos de exemplo e soluções em qualquer linguagem. A aplicação não aplica
-cota de código, restrição de assunto, limite de linhas ou teto local de tokens
-ao chat. O navegador apresenta as caixas de código em Markdown e usa destaque
-de sintaxe nas linguagens reconhecidas.
+Cada aluno pode receber até quatro trechos de código por dia, de até três
+linhas cada. Pode ser um comando, uma expressão ou uma demonstração curta em
+qualquer linguagem. O servidor conta os trechos efetivamente entregues no
+fuso de São Paulo e compartilha a cota entre os dispositivos que acessam o
+mesmo cadastro.
+
+Quando os quatro trechos do dia já foram entregues, a JOIA segue a conversa
+com perguntas de reflexão, hipóteses e próximos passos ligados à dúvida e ao
+histórico do aluno. A contagem é interna ao servidor. O navegador formata
+as caixas de código com destaque de sintaxe nas linguagens reconhecidas.
 
 ## Consumo da API
 

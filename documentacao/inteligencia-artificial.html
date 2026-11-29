@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Instruções, recuperação de contexto e entrega da resposta no marco zero da JOIA.">
+  <meta name="description" content="Instruções, recuperação de contexto e entrega da resposta na JOIA.">
   <title>Inteligência artificial — JOIA Docs</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,7 +17,7 @@
   <nav class="navbar navbar-expand-lg container-xxl" aria-label="Cabeçalho da documentação">
     <a class="navbar-brand" href="index.html"><span class="brand-gem">◆</span><b>JOIA</b><small>DOCS</small></a>
     <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#menu" aria-controls="menu" aria-label="Abrir menu"><span class="navbar-toggler-icon"></span></button>
-    <div class="ms-auto d-none d-lg-flex gap-2"><span class="version-pill">v1.22</span><a class="btn btn-sm btn-outline-success" href="../index.html">Abrir JOIA</a></div>
+    <div class="ms-auto d-none d-lg-flex gap-2"><span class="version-pill">v1.23</span><a class="btn btn-sm btn-outline-success" href="../index.html">Abrir JOIA</a></div>
   </nav>
 </header>
 <div class="container-xxl">
@@ -43,7 +43,7 @@
     <section class="page-hero compact">
       <span class="eyebrow">INTELIGÊNCIA ARTIFICIAL</span>
       <h1>Como a JOIA prepara a resposta</h1>
-      <p>Histórico do aluno, referências e resposta do modelo no marco zero da JOIA.</p>
+      <p>Histórico do aluno, referências e orientação baseada na dúvida.</p>
     </section>
 <section id="contexto">
 <h2>Quatro fontes de contexto</h2>
@@ -71,11 +71,11 @@
 </section>
 <section id="pedagogia">
 <h2>Geração e código nas respostas</h2>
-<p>No marco zero, o modelo pode enviar código completo em qualquer linguagem. A JOIA retirou o prompt negativo, as respostas fixas do chat, as reformulações pedagógicas, o filtro PHP de saída e as cotas e os limites locais de código. O texto recebido segue para a interface e para o histórico.</p>
+<p>A JOIA pode mostrar um comando, uma expressão ou outro trecho curto em qualquer linguagem. Cada trecho ocupa até três linhas. O servidor confirma até quatro trechos por aluno a cada dia no fuso de São Paulo e grava a resposta com a contagem antes de entregar as caixas. Quando o aluno já recebeu os quatro trechos, a conversa segue em prosa com perguntas de reflexão, hipóteses e próximos passos relacionados à dúvida. A contagem fica no servidor.</p>
 <p>O provedor executa a geração textual e os embeddings quando necessários. A aplicação mede o uso retornado pela API. Consulte a <a href="otimizacao-api.md">auditoria de custo e metodologia</a> para as comparações com dados sintéticos.</p>
 </section>
 
-    <footer><b>JOIA Docs</b><span>Manual da versão 1.22</span><a href="dados-relatorios.html">Dados e relatórios →</a></footer>
+    <footer><b>JOIA Docs</b><span>Manual da versão 1.23</span><a href="dados-relatorios.html">Dados e relatórios →</a></footer>
     </main>
   </div>
 </div>

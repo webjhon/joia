@@ -17,7 +17,7 @@
   <nav class="navbar navbar-expand-lg container-xxl" aria-label="Cabeçalho da documentação">
     <a class="navbar-brand" href="index.html"><span class="brand-gem">◆</span><b>JOIA</b><small>DOCS</small></a>
     <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#menu" aria-controls="menu" aria-label="Abrir menu"><span class="navbar-toggler-icon"></span></button>
-    <div class="ms-auto d-none d-lg-flex gap-2"><span class="version-pill">v1.22</span><a class="btn btn-sm btn-outline-success" href="../index.html">Abrir JOIA</a></div>
+    <div class="ms-auto d-none d-lg-flex gap-2"><span class="version-pill">v1.23</span><a class="btn btn-sm btn-outline-success" href="../index.html">Abrir JOIA</a></div>
   </nav>
 </header>
 <div class="container-xxl">
@@ -60,24 +60,24 @@
 </section>
 <section id="streaming">
 <h2>Como uma resposta progride</h2>
-<p>Para o chat progressivo, o navegador solicita <code>application/x-ndjson</code>. Cada linha é um objeto JSON. O backend inicia o fluxo antes de buscar contexto, encaminha o texto recebido da OpenAI e salva o conteúdo acumulado no histórico do aluno. O adaptador lê o <code>finish_reason</code> da API no streaming e em JSON. Quando a geração é interrompida e há texto disponível, a resposta leva <code>interrompida: true</code> e preserva o texto recebido.</p>
+<p>Para o chat progressivo, o navegador solicita <code>application/x-ndjson</code>. Cada linha é um objeto JSON. O backend inicia o fluxo antes de buscar contexto e entrega a prosa progressivamente. As caixas de código ficam reservadas até a confirmação da cota na gravação do histórico. O adaptador lê o <code>finish_reason</code> no streaming e em JSON. Quando a geração é interrompida e há texto disponível, a resposta leva <code>interrompida: true</code>.</p>
 <div class="table-responsive"><table class="table"><thead><tr><th scope="col">Evento</th><th scope="col">Uso na interface</th></tr></thead><tbody>
 <tr><td><code>start</code></td><td>Confirma o recebimento e sinaliza o preparo de contexto.</td></tr>
 <tr><td><code>phase</code></td><td>Dá visibilidade à preparação da explicação.</td></tr>
-<tr><td><code>delta</code></td><td>Acrescenta um trecho de texto recebido do modelo.</td></tr>
-<tr><td><code>done</code></td><td>Entrega o texto acumulado, a etapa, os títulos de material selecionados e a marca de interrupção quando aplicável.</td></tr>
+<tr><td><code>delta</code></td><td>Acrescenta prosa e, depois da gravação, os trechos confirmados.</td></tr>
+<tr><td><code>done</code></td><td>Entrega a resposta gravada, a etapa, os títulos de material selecionados e a marca de interrupção quando aplicável.</td></tr>
 <tr><td><code>error</code></td><td>Sinaliza interrupção após o início do streaming. O texto já exibido permanece.</td></tr>
 </tbody></table></div><p>Cadastro, anotações, retomada e relatórios retornam JSON. Clientes que não solicitam NDJSON recebem a resposta completa do chat em JSON.</p>
 </section>
 <section id="processamento">
 <h2>Processamento local e chamadas externas</h2>
-<ul><li>Cadastro claro, deduplicação, consulta direta ao catálogo, explicação determinística aplicável, validações e PDF podem ser processados no PHP.</li>
-<li><code>callOpenAI()</code> executa a geração textual com <code>gpt-4o-mini</code>. Cada novo turno de conversa tem uma chamada de geração. A busca vetorial opcional é uma operação distinta.</li>
+<ul><li>O PHP processa cadastro claro, deduplicação, cota de código, validações e geração de PDF.</li>
+<li><code>callOpenAI()</code> executa a geração textual com <code>gpt-4o-mini</code>. A busca vetorial opcional é uma operação distinta. Se a geração inicial deixar o turno sem conteúdo útil, o servidor pode solicitar uma orientação em prosa.</li>
 <li><code>joiaEmbeddings()</code> consulta <code>text-embedding-3-small</code> para a busca individual opcional. A seleção sobre conceitos técnicos e materiais do professor roda localmente.</li>
 <li><code>upload_temp.php</code> é uma rota legada de imagens e áudio. O chat atual funciona pelo endpoint principal e não envia anexos à OpenAI.</li></ul>
 </section>
 
-    <footer><b>JOIA Docs</b><span>Manual da versão 1.22</span><a href="inteligencia-artificial.html">Inteligência artificial →</a></footer>
+    <footer><b>JOIA Docs</b><span>Manual da versão 1.23</span><a href="inteligencia-artificial.html">Inteligência artificial →</a></footer>
     </main>
   </div>
 </div>

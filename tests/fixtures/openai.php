@@ -18,6 +18,7 @@ final class CurlHandle
 {
     public array $options = [];
     public int $error = 0;
+    public int $http = 200;
 
     public function __construct(public string $url) {}
 }
@@ -25,7 +26,7 @@ final class CurlHandle
 function curl_init(string $url): CurlHandle { return new CurlHandle($url); }
 function curl_setopt_array(CurlHandle $handle, array $options): bool { $handle->options = $options; return true; }
 function curl_setopt(CurlHandle $handle, int $option, mixed $value): bool { $handle->options[$option] = $value; return true; }
-function curl_getinfo(CurlHandle $handle, int $option): int { return $handle->error ? 0 : 200; }
+function curl_getinfo(CurlHandle $handle, int $option): int { return $handle->error ? 0 : $handle->http; }
 function curl_error(CurlHandle $handle): string { return $handle->error ? 'timeout sintético' : ''; }
 function curl_errno(CurlHandle $handle): int { return $handle->error; }
 function curl_close(CurlHandle $handle): void {}
@@ -76,6 +77,27 @@ function curl_exec(CurlHandle $handle): string|bool
         return false;
     }
 
+    $failure = match (true) {
+        $stream && $latest === 'me da um exemplo de um código sobre o animated' => [503, 'server_error'],
+        $latest === 'Simule a conta da API sem saldo.' => [429, 'insufficient_quota'],
+        $latest === 'Simule excesso temporário de chamadas.' => [429, 'rate_limit_exceeded'],
+        $latest === 'Simule credenciais rejeitadas pela API.' => [401, 'invalid_api_key'],
+        $latest === 'Simule indisponibilidade contínua do serviço.' => [503, 'server_error'],
+        default => null,
+    };
+    if ($failure !== null) {
+        [$handle->http, $code] = $failure;
+        $error = json_encode(['error' => ['code' => $code, 'message' => 'DetalhePrivadoDoProvedor']], JSON_THROW_ON_ERROR);
+        $record();
+        if (!$stream) return $error;
+        if ($latest === 'Simule indisponibilidade contínua do serviço.') {
+            $ignoredDelta = json_encode(['choices' => [['delta' => ['content' => "Texto de uma resposta HTTP 503.\n\n"]]]], JSON_THROW_ON_ERROR);
+            $error = "data: {$ignoredDelta}\n\ndata: {$error}\n\n";
+        }
+        $handle->options[CURLOPT_WRITEFUNCTION]($handle, $error);
+        return true;
+    }
+
     if ($kind === 'chat' && str_contains($latest, 'teste concorrente de histórico')) {
         // Both processes reach the model before either can persist a reply.
         $barrier = dirname(getenv('JOIA_TEST_CALLS')) . '/race-participants';
@@ -99,6 +121,16 @@ function curl_exec(CurlHandle $handle): string|bool
         'onboarding' => ['Informação registrada. Siga para a próxima etapa do cadastro.'],
         'pedagogical_retry' => ["Observe o elemento que agrupa os filhos.\n\n", 'Compare a posição antes e depois.'],
         default => match (true) {
+            $latest === 'me da um exemplo de um código sobre o animated' => [
+                "Experimente ligar um valor animado ao estilo de opacidade.\n\n",
+                "```jsx\nconst opacidade = useRef(new Animated.Value(0)).current;\n<Animated.View style={{ opacity: opacidade }} />\n```",
+            ],
+            $latest === 'Simule uma resposta em JSON durante uma pergunta de SQL.' => [
+                "Compare a quantidade de linhas antes e depois da agregação.\n\n```sql\nSELECT COUNT(*) FROM itens;\n```",
+            ],
+            $latest === 'Simule um evento inválido após a primeira orientação.' => [
+                "Compare duas entradas pequenas para identificar o caso limite.\n\n",
+            ],
             $latest === 'Mostre um exemplo com mais de três linhas em Python.' => [
                 "Compare uma lista vazia com outra que tem um elemento.\n\n",
                 "```python\nresultado_oculto = 0\n\nfor item in itens:\n    resultado_oculto += 1\n```",
@@ -180,12 +212,15 @@ function curl_exec(CurlHandle $handle): string|bool
     };
     $answer = implode('', $pieces);
     $record($answer);
-    if (!$stream) {
-        return json_encode([
+    if (!$stream || $latest === 'Simule uma resposta em JSON durante uma pergunta de SQL.') {
+        $complete = json_encode([
             'model' => $body['model'],
             'choices' => [['message' => ['content' => $answer], 'finish_reason' => $finishReason]],
             'usage' => $usage,
         ], JSON_THROW_ON_ERROR);
+        if (!$stream) return $complete;
+        $handle->options[CURLOPT_WRITEFUNCTION]($handle, $complete);
+        return true;
     }
 
     $write = $handle->options[CURLOPT_WRITEFUNCTION];
@@ -199,6 +234,10 @@ function curl_exec(CurlHandle $handle): string|bool
         usleep(50000);
     }
     if ($aborted) return true;
+    if ($latest === 'Simule um evento inválido após a primeira orientação.') {
+        $write($handle, "data: {incompleto\r\n\r\n");
+        return true;
+    }
     $write($handle, 'data: ' . json_encode(['choices' => [['delta' => new stdClass(), 'finish_reason' => $finishReason]]], JSON_THROW_ON_ERROR) . "\r\n\r\n");
     if ($body['stream_options']['include_usage'] ?? false) {
         $write($handle, 'data: ' . json_encode(['model' => $body['model'], 'choices' => [], 'usage' => $usage], JSON_THROW_ON_ERROR) . "\n\n");

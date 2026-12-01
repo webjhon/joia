@@ -17,7 +17,7 @@
   <nav class="navbar navbar-expand-lg container-xxl" aria-label="Cabeçalho da documentação">
     <a class="navbar-brand" href="index.html"><span class="brand-gem">◆</span><b>JOIA</b><small>DOCS</small></a>
     <button class="navbar-toggler" type="button" data-bs-toggle="offcanvas" data-bs-target="#menu" aria-controls="menu" aria-label="Abrir menu"><span class="navbar-toggler-icon"></span></button>
-    <div class="ms-auto d-none d-lg-flex gap-2"><span class="version-pill">v1.24</span><a class="btn btn-sm btn-outline-success" href="../index.html">Abrir JOIA</a></div>
+    <div class="ms-auto d-none d-lg-flex gap-2"><span class="version-pill">v1.25</span><a class="btn btn-sm btn-outline-success" href="../index.html">Abrir JOIA</a></div>
   </nav>
 </header>
 <div class="container-xxl">
@@ -61,6 +61,7 @@
 <section id="streaming">
 <h2>Como uma resposta progride</h2>
 <p>Para o chat progressivo, o navegador solicita <code>application/x-ndjson</code>. Cada linha é um objeto JSON. O backend inicia o fluxo antes de buscar contexto e entrega a prosa progressivamente. As caixas de código ficam reservadas até a confirmação da cota na gravação do histórico. O adaptador lê o <code>finish_reason</code> no streaming e em JSON. Quando a geração é interrompida e há texto disponível, a resposta leva <code>interrompida: true</code>.</p>
+<p>Se a OpenAI entregar o resultado completo em JSON numa requisição progressiva, o adaptador aproveita a resposta da mesma chamada. Uma falha transitória reconhecida antes do primeiro texto pode receber uma única tentativa em JSON com o mesmo contexto. Essa tentativa usa a mesma janela de recuperação que a confirmação de um exemplo anunciado.</p>
 <div class="table-responsive"><table class="table"><thead><tr><th scope="col">Evento</th><th scope="col">Uso na interface</th></tr></thead><tbody>
 <tr><td><code>start</code></td><td>Confirma o recebimento e sinaliza o preparo de contexto.</td></tr>
 <tr><td><code>phase</code></td><td>Dá visibilidade à preparação da explicação.</td></tr>
@@ -77,7 +78,7 @@
 <li><code>upload_temp.php</code> é uma rota legada de imagens e áudio. O chat atual funciona pelo endpoint principal e não envia anexos à OpenAI.</li></ul>
 </section>
 
-    <footer><b>JOIA Docs</b><span>Manual da versão 1.24</span><a href="inteligencia-artificial.html">Inteligência artificial →</a></footer>
+    <footer><b>JOIA Docs</b><span>Manual da versão 1.25</span><a href="inteligencia-artificial.html">Inteligência artificial →</a></footer>
     </main>
   </div>
 </div>

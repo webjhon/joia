@@ -2,9 +2,9 @@
 
 Este relatório acompanha a [arquitetura de IA](inteligencia-artificial.html), o [backend](backend.html) e a [geração de relatórios](dados-relatorios.html). A comparação usa a revisão `0f575af` como linha de base. Os procedimentos de medição usam dados sintéticos e mantêm o histórico real fora dos testes.
 
-## Fluxo atual na versão 1.23
+## Fluxo atual
 
-O chat envia a pergunta, o histórico recente do aluno autenticado e as referências pertinentes em uma chamada de geração. A busca vetorial opcional pode fazer uma chamada separada de embeddings. O PHP verifica os trechos de código e confirma o consumo da cota junto com o histórico. O servidor pode solicitar uma orientação em prosa se a geração inicial deixar o turno sem conteúdo útil. A medição usa os dados de uso retornados pela API.
+O chat envia a pergunta, o histórico recente do aluno autenticado e as referências pertinentes em uma chamada de geração. A busca vetorial opcional pode fazer uma chamada separada de embeddings. O PHP verifica os trechos de código e confirma o consumo da cota junto com o histórico. O servidor faz no máximo uma tentativa adicional para recuperar uma resposta. Ela pode tratar uma falha transitória antes do primeiro texto ou recuperar um exemplo anunciado, conforme o resultado inicial. Erros de faturamento e de excesso de requisições são registrados no log PHP em categorias distintas e encerram a tentativa. A medição usa os dados de uso retornados pela API.
 
 ## 1. Linha de base auditada
 

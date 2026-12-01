@@ -223,7 +223,7 @@ function callOpenAI(
     $http = null;
     $finishReason = null;
     try {
-        if (!function_exists('curl_init')) throw new RuntimeException('A extensão PHP cURL não está habilitada no servidor.');
+        if (!function_exists('curl_init')) throw new JoiaOpenAIFailure('configuration');
         $isChat = $operation === 'chat';
         if ($isChat) array_unshift($messages, ['role' => 'system', 'content' => chatInstructions()]);
         $estimate = joiaEstimatePromptTokens($messages);
@@ -244,9 +244,14 @@ function callOpenAI(
             $body['stream'] = true;
             $body['stream_options'] = ['include_usage' => true];
         }
+        try {
+            $apiKey = openAIApiKey();
+        } catch (RuntimeException) {
+            throw new JoiaOpenAIFailure('configuration');
+        }
         $ch = curl_init(OPENAI_ENDPOINT);
         $options = [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => $isChat ? 0 : 60,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . openAIApiKey()],
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $apiKey],
             CURLOPT_POST => true, CURLOPT_POSTFIELDS => json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)];
         if ($isChat) {
             // Time out a stalled connection without cutting a healthy long response.
@@ -256,29 +261,32 @@ function callOpenAI(
         curl_setopt_array($ch, $options);
         $attempted = true;
         if ($onDelta !== null) {
-            $answer = readJoiaOpenAIStream($ch, $onDelta, $usage, $finishReason);
+            $answer = readJoiaOpenAIStream($ch, $onDelta, $usage, $finishReason, $http);
         } else {
             $raw = curl_exec($ch);
-            $http = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $http = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
             if ($raw === false) {
-                $errorCode = function_exists('curl_errno') && curl_errno($ch) === 28 ? 'timeout' : 'transport';
-                throw new RuntimeException('Não foi possível conectar à OpenAI.');
+                throw joiaOpenAIHttpFailure($http, curl_errno($ch));
             }
+            $data = json_decode($raw, true);
             if ($http < 200 || $http >= 300) {
-                $errorCode = 'http_' . $http;
-                error_log('JOIA/OpenAI: HTTP ' . $http);
-                throw new RuntimeException('A OpenAI recusou a solicitação. Confira a configuração da API.');
+                throw joiaOpenAIHttpFailure($http, 0, is_array($data) ? $data : []);
             }
-            $data = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-            $usage = is_array($data['usage'] ?? null) ? $data['usage'] : [];
-            $choice = $data['choices'][0] ?? [];
-            if (is_string($choice['finish_reason'] ?? null)) $finishReason = $choice['finish_reason'];
-            $answer = (string) ($choice['message']['content'] ?? $choice['message']['refusal'] ?? '');
-            if (trim($answer) === '') throw new RuntimeException('A OpenAI retornou uma resposta vazia.');
+            if (!is_array($data)) throw joiaOpenAIHttpFailure($http, 0);
+            $answer = joiaOpenAICompletionText($data, $usage, $finishReason);
+            if (trim($answer) === '') throw joiaOpenAIHttpFailure($http, 0, $data);
         }
         $status = $finishReason !== null && $finishReason !== 'stop' ? 'fallback' : 'ok';
         return $isChat ? $answer : trim($answer);
     } catch (Throwable $error) {
+        if ($error instanceof JoiaOpenAIFailure) {
+            $errorCode = match (true) {
+                $error->http >= 400 => 'http_' . $error->http,
+                $error->reason === 'unreachable' => 'transport',
+                $error->reason === 'configuration' => 'unavailable',
+                default => $error->reason,
+            };
+        }
         $errorCode ??= $error instanceof JsonException ? 'json' : ($onDelta !== null ? 'stream' : 'response');
         throw $error;
     } finally {
@@ -399,9 +407,17 @@ function joiaGenerateStudentReply(string $message, array $memory, array $history
     }
     $messages[] = ['role' => 'user', 'content' => $message];
     if ($streaming) sendJoiaStreamEvent('phase', ['phase' => 'answer']);
-    [$reply, $interrupted] = joiaRequestCodeReply($messages, $streaming);
+    $usedRecovery = false;
+    try {
+        [$reply, $interrupted] = joiaRequestCodeReply($messages, $streaming);
+    } catch (JoiaOpenAIFailure $error) {
+        if (!$error->canRetry($streaming)) throw $error;
+        error_log('JOIA: ' . $error->getMessage() . ' — tentativa em JSON.');
+        [$reply, $interrupted] = joiaRequestCodeReply($messages, false);
+        $usedRecovery = true;
+    }
     $missingSnippet = $reply->needsSnippet($slots);
-    if ($missingSnippet || !$reply->hasVisibleContent($slots)) {
+    if (!$usedRecovery && ($missingSnippet || !$reply->hasVisibleContent($slots))) {
         $recovery = $missingSnippet
             ? 'Complete o exemplo prometido para a dúvida atual. Responda somente com uma caixa de código Markdown, '
               . 'com no máximo três linhas, contendo um fragmento pertinente ou um comando. Use o contexto do aluno.'
@@ -829,6 +845,8 @@ try {
     }
 } catch (Throwable $error) {
     error_log('JOIA: ' . $error->getMessage());
-    if ($streaming) sendJoiaStreamEvent('error', ['erro' => 'A resposta não foi concluída. Envie a mensagem novamente.']);
-    else respond(['erro' => $error->getMessage()], 502);
+    $notice = $error instanceof JoiaOpenAIFailure ? $error->studentMessage()
+        : ($streaming ? 'A resposta não foi concluída. Envie a mensagem novamente.' : $error->getMessage());
+    if ($streaming) sendJoiaStreamEvent('error', ['erro' => $notice]);
+    else respond(['erro' => $notice], 502);
 }

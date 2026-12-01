@@ -55,7 +55,7 @@ cada etapa. As versões públicas seguem uma numeração simples e progressiva,
 facilitando a identificação de mudanças relevantes na experiência, nas
 orientações pedagógicas e nos recursos de acompanhamento.
 
-> **Versão atual 1.24**
+> **Versão atual 1.25**
 
 Cada nova versão representa um ciclo de aperfeiçoamento. Mais do que adicionar
 funcionalidades, o objetivo é refinar a qualidade das interações, a segurança
@@ -156,6 +156,11 @@ confirmada fica disponível para o histórico, as anotações e a leitura em voz
 alta. Se a geração terminar antes da conclusão, o chat sinaliza a interrupção
 e mantém o texto já disponível. Clientes que pedem JSON recebem a resposta em
 uma única entrega.
+
+Se o provedor falhar de forma transitória antes de enviar texto, o chat pode
+fazer uma tentativa em JSON com o mesmo contexto. Falhas de acesso ou de
+faturamento recebem uma orientação para avisar o professor. O PHP registra a
+categoria técnica no log da hospedagem.
 
 Para confirmar o streaming em uma hospedagem, verifique se o navegador recebe
 eventos progressivamente na requisição a `teste_openai.php`. Se todos os eventos

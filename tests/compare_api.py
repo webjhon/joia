@@ -597,6 +597,50 @@ def exercise_reclone(directory, command):
         assert roles[:2] == [row["content"] for row in previous["history"]]
 
 
+def exercise_provider_failures(directory, origin):
+    student, code = register(origin)
+    path = memory_file(directory, code)
+    request_id = str(uuid.uuid4())
+    original = "me da um exemplo de um código sobre o animated"
+    before = len(calls(directory))
+    recovered = ask_stream(student, original, request_id=request_id)["resposta"]
+    assert "Animated.Value" in recovered and len(code_blocks(recovered)[0][1]) == 2, recovered
+    first, second = calls(directory)[before:]
+    assert first["stream"] and not second["stream"] and first["messages"] == second["messages"]
+    assert student.answer(mensagem=original, request_id=request_id)["resposta"] == recovered
+    assert len(calls(directory)) == before + 2 and quota_count(path) == 1
+
+    before = len(calls(directory))
+    json_answer = ask_stream(student, "Simule uma resposta em JSON durante uma pergunta de SQL.")
+    assert code_blocks(json_answer["resposta"]) == [("sql", ["SELECT COUNT(*) FROM itens;"])], json_answer
+    assert len(calls(directory)) == before + 1 and quota_count(path) == 2
+
+    before = len(calls(directory))
+    partial = ask_stream(student, "Simule um evento inválido após a primeira orientação.")
+    assert partial.get("interrompida") is True and "caso limite" in partial["resposta"], partial
+    assert len(calls(directory)) == before + 1 and quota_count(path) == 2
+
+    history = student.answer(acao="estado")["historico"]
+    for message, notice, attempts in (
+        ("Simule a conta da API sem saldo.", "Avise o professor", 1),
+        ("Simule excesso temporário de chamadas.", "Aguarde um pouco", 1),
+        ("Simule credenciais rejeitadas pela API.", "Avise o professor", 1),
+        ("Simule indisponibilidade contínua do serviço.", "Tente novamente em instantes", 2),
+    ):
+        before = len(calls(directory))
+        events = student.events(mensagem=message)
+        terminal = events[-1][1]
+        assert [event["type"] for _, event in events] == ["start", "phase", "error"], events
+        assert terminal["type"] == "error" and notice in terminal["erro"], terminal
+        assert "DetalhePrivadoDoProvedor" not in terminal["erro"]
+        assert len(calls(directory)) == before + attempts
+    assert student.answer(acao="estado")["historico"] == history and quota_count(path) == 2
+    log = (directory / "server.log").read_text()
+    assert "OpenAI: billing (HTTP 429" in log
+    assert "OpenAI: rate_limit (HTTP 429" in log and "OpenAI: access (HTTP 401" in log
+    assert "DetalhePrivadoDoProvedor" not in log
+
+
 def exercise_teaching_materials(directory, origin):
     student, _ = register(origin)
 
@@ -755,6 +799,12 @@ def main():
         directory = Path(temp) / "reclone-com-memoria-privada"
         directory.mkdir()
         exercise_reclone(directory, command)
+
+        directory = Path(temp) / "falhas-do-provedor"
+        directory.mkdir()
+        stage_app(directory / "web", None)
+        with app_server(directory, command, {}) as origin:
+            exercise_provider_failures(directory, origin)
 
         directory = Path(temp) / "historico-concorrente"
         second_server = directory / "segundo-servidor"

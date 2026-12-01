@@ -1,0 +1,15 @@
+{
+  "titulo": "Recuperação de falhas do provedor no chat",
+  "situacao": "aprovada",
+  "fonte": "Relato do professor sobre um pedido de Animated que terminou sem resposta na JOIA v1.24",
+  "termos": ["OpenAI", "Animated", "Hostinger", "chat", "erro", "streaming", "JSON", "recuperação", "diagnóstico", "503", "429"],
+  "pedidos": [
+    "Resumo: verificar e corrigir a falha que impediu o chat de continuar ao pedir um exemplo de código. O professor identificou saldo esgotado na conta da API e pediu uma investigação posterior do gasto."
+  ],
+  "decisoes": [
+    "O comportamento do provedor deve ser tratado no fluxo comum do chat. Usar uma única tentativa em JSON quando ocorrer uma falha transitória reconhecida antes de texto aproveitável.",
+    "Aproveitar uma resposta completa em JSON no próprio fluxo e preservar prosa parcial já recebida quando um evento posterior falhar.",
+    "Identificar falhas de acesso, faturamento e excesso de requisições separadamente. Registrar somente a categoria e os códigos técnicos, com uma orientação neutra no chat.",
+    "Validar com API simulada e assuntos diferentes. A origem do gasto relatado depende da comparação entre o faturamento por projeto e as métricas da aplicação na mesma janela de tempo."
+  ]
+}
